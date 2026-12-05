@@ -1,6 +1,0 @@
-{
-  "name": "Kova Lounge — Product Catalog & WhatsApp Ordering",
-  "description": "Architectural bean bags and soft lounge seating catalog with direct WhatsApp ordering and a private Firebase admin dashboard.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

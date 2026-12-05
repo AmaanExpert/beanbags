@@ -52,7 +52,7 @@ service cloud.firestore {
       return val is string
         && val.size() >= 1
         && val.size() <= 2048
-        && (val.matches('^https://.*') || val.matches('^/src/assets/images/.*'));
+        && (val.matches('^https://.*') || val.matches('^/assets/images/.*'));
     }
 
     function isValidImages(imgs) {
