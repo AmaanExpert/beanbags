@@ -1,0 +1,285 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 1 / Phase 4: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Primitives & Role Helpers
+    // =========================================================================
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    // Pure token check (zero DB reads) for the bootstrapped project owner admin
+    function isBootstrapAdmin() {
+      return isVerifiedUser()
+        && request.auth.token.email == 'm.amaan7009@gmail.com';
+    }
+
+    // Full RBAC admin check combining verified bootstrap admin and trusted /admins directory
+    function isAdmin() {
+      return isBootstrapAdmin()
+        || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    // =========================================================================
+    // Array & Field Validation Blueprints (Pillar 2 & Pillar 5)
+    // =========================================================================
+
+    function isValidImageUrl(val) {
+      return val is string
+        && val.size() >= 1
+        && val.size() <= 2048
+        && (val.matches('^https://.*') || val.matches('^/src/assets/images/.*'));
+    }
+
+    function isValidImages(imgs) {
+      return imgs is list
+        && imgs.size() >= 1
+        && imgs.size() <= 8
+        && isValidImageUrl(imgs[0])
+        && (imgs.size() < 2 || isValidImageUrl(imgs[1]))
+        && (imgs.size() < 3 || isValidImageUrl(imgs[2]))
+        && (imgs.size() < 4 || isValidImageUrl(imgs[3]))
+        && (imgs.size() < 5 || isValidImageUrl(imgs[4]))
+        && (imgs.size() < 6 || isValidImageUrl(imgs[5]))
+        && (imgs.size() < 7 || isValidImageUrl(imgs[6]))
+        && (imgs.size() < 8 || isValidImageUrl(imgs[7]));
+    }
+
+    function isValidSpecLine(val) {
+      return val is string && val.size() >= 1 && val.size() <= 200;
+    }
+
+    function isValidSpecs(specs) {
+      return specs is list
+        && specs.size() <= 12
+        && (specs.size() < 1 || isValidSpecLine(specs[0]))
+        && (specs.size() < 2 || isValidSpecLine(specs[1]))
+        && (specs.size() < 3 || isValidSpecLine(specs[2]))
+        && (specs.size() < 4 || isValidSpecLine(specs[3]))
+        && (specs.size() < 5 || isValidSpecLine(specs[4]))
+        && (specs.size() < 6 || isValidSpecLine(specs[5]))
+        && (specs.size() < 7 || isValidSpecLine(specs[6]))
+        && (specs.size() < 8 || isValidSpecLine(specs[7]))
+        && (specs.size() < 9 || isValidSpecLine(specs[8]))
+        && (specs.size() < 10 || isValidSpecLine(specs[9]))
+        && (specs.size() < 11 || isValidSpecLine(specs[10]))
+        && (specs.size() < 12 || isValidSpecLine(specs[11]));
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['name', 'slug', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'slug', 'description', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 90 && data.slug.matches('^[a-z0-9-]+$')
+        && (!('description' in data) || (data.description is string && data.description.size() <= 300))
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'name',
+          'description',
+          'categoryId',
+          'categoryName',
+          'images',
+          'status',
+          'featured',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name',
+          'description',
+          'categoryId',
+          'categoryName',
+          'images',
+          'details',
+          'specs',
+          'status',
+          'featured',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 2000
+        && isValidId(data.categoryId)
+        && data.categoryName is string && data.categoryName.size() >= 1 && data.categoryName.size() <= 80
+        && isValidImages(data.images)
+        && (!('details' in data) || (data.details is string && data.details.size() <= 2000))
+        && (!('specs' in data) || isValidSpecs(data.specs))
+        && data.status is string && data.status in ['active', 'inactive']
+        && data.featured is bool
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'role', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['email', 'role', 'createdBy', 'createdAt'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.role is string && data.role == 'admin'
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection: /categories/{categoryId}
+    // =========================================================================
+
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId);
+
+      // Public catalog taxonomy (contains no PII); readable by storefront visitors
+      allow list: if true;
+
+      // Pillar 10 evaluation order: Auth -> Static Validation -> Relational Role Check
+      allow create: if isVerifiedUser()
+        && isValidId(categoryId)
+        && isValidCategory(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      // Pillar 2 & 4: Action-based updates wrapped by isValidCategory
+      allow update: if isVerifiedUser()
+        && isValidId(categoryId)
+        && isValidCategory(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && (
+          // Action: Edit category details
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'slug', 'description', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(categoryId)
+        && isAdmin();
+    }
+
+    // =========================================================================
+    // Collection: /products/{productId}
+    // =========================================================================
+
+    match /products/{productId} {
+      // Public visitors can only read active products; verified admins can read any product
+      allow get: if isValidId(productId)
+        && (existing().status == 'active' || isAdmin());
+
+      // Pillar 8: Enforce active filter for public visitors; zero get()/exists() in list
+      allow list: if existing().status == 'active' || isBootstrapAdmin();
+
+      // Pillar 10 & 11: Verify referenced category exists in /categories
+      allow create: if isVerifiedUser()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && exists(/databases/$(database)/documents/categories/$(incoming().categoryId));
+
+      // Pillar 2, 4 & 11: Validation blueprint wraps all action-based updates
+      allow update: if isVerifiedUser()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && (
+          // Action 1: Toggle active/inactive visibility status
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          ||
+          // Action 2: Toggle featured state
+          incoming().diff(existing()).affectedKeys().hasOnly(['featured', 'updatedAt'])
+          ||
+          // Action 3: Full product edit (verifies target category exists)
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name',
+              'description',
+              'categoryId',
+              'categoryName',
+              'images',
+              'details',
+              'specs',
+              'status',
+              'featured',
+              'updatedAt'
+            ])
+            && exists(/databases/$(database)/documents/categories/$(incoming().categoryId))
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(productId)
+        && isAdmin();
+    }
+
+    // =========================================================================
+    // Collection: /admins/{adminId} (PII Isolated)
+    // =========================================================================
+
+    match /admins/{adminId} {
+      // Pillar 6: Strict PII isolation — only self (verified) or verified admin
+      allow get: if isValidId(adminId)
+        && isVerifiedUser()
+        && (request.auth.uid == adminId || isAdmin());
+
+      // Pillar 8: Zero DB reads in list; strictly bootstrap admin
+      allow list: if isBootstrapAdmin() && existing().role == 'admin';
+
+      allow create: if isVerifiedUser()
+        && isValidId(adminId)
+        && isValidAdminUser(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && isAdmin();
+
+      allow update: if isVerifiedUser()
+        && isValidId(adminId)
+        && isValidAdminUser(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email']);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(adminId)
+        && isAdmin()
+        && adminId != request.auth.uid;
+    }
+  }
+}
