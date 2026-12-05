@@ -56,7 +56,7 @@ export const WHATSAPP_CONFIG = {
   baseUrl: 'https://wa.me/923057786009',
 } as const;
 
-export const BOOTSTRAP_ADMIN_EMAIL = 'm.amaan7009@gmail.com';
+export const BOOTSTRAP_ADMIN_EMAIL = 'ahmadmehboob2692@gmail.com';
 
 export const HERO_IMAGE_PATH = '/src/assets/images/hero_lounge_living_1796391641315.jpg';
 

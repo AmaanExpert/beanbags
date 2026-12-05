@@ -14,7 +14,7 @@
 Every payload below MUST return `PERMISSION_DENIED`:
 
 1. **Unauthenticated Product Creation**: Anonymous visitor attempts to `create` `/products/hack1`.
-2. **Unverified Admin Email Spoof**: User with admin email `m.amaan7009@gmail.com` but `email_verified: false` attempts to `create` a category.
+2. **Unverified Admin Email Spoof**: User with admin email `ahmadmehboob2692@gmail.com` but `email_verified: false` attempts to `create` a category.
 3. **Self-Assigned Admin Escalation**: Standard signed-in user attempts to `create` `/admins/{theirUid}` with `role: 'admin'`.
 4. **Public Read of Inactive Product**: Unauthenticated visitor attempts `get` or `list` on an `inactive` product.
 5. **Shadow / Ghost Field Injection (Create)**: Verified admin attempts to create a product with an undeclared field `isSuperFeatured: true`.

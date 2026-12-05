@@ -35,7 +35,7 @@ service cloud.firestore {
     // Pure token check (zero DB reads) for the bootstrapped project owner admin
     function isBootstrapAdmin() {
       return isVerifiedUser()
-        && request.auth.token.email == 'm.amaan7009@gmail.com';
+        && request.auth.token.email == 'ahmadmehboob2696@gmail.com';
     }
 
     // Full RBAC admin check combining verified bootstrap admin and trusted /admins directory
