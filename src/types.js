@@ -18,7 +18,7 @@ export const WHATSAPP_CONFIG = {
     internationalNumber: '923057786009',
     baseUrl: 'https://wa.me/923057786009',
 };
-export const BOOTSTRAP_ADMIN_EMAIL = 'ahmadmehboob2696@gmail.com';
+export const BOOTSTRAP_ADMIN_EMAIL = (process.env.NEXT_PUBLIC_ADMIN_EMAIL || '').toLowerCase();
 export const HERO_IMAGE_PATH = '/assets/images/hero_lounge_living_1796391641315.jpg';
 export const STUDIO_GALLERY_IMAGES = [
     {

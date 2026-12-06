@@ -35,11 +35,11 @@ export function AdminLogin({ user, isUnauthorized, onNavigateStorefront, }) {
         e.preventDefault();
         setError('');
         setInfo('');
-        setLoading(true);
         if (!ADMIN_EMAIL || email.trim().toLowerCase() !== ADMIN_EMAIL) {
             setError('This email is not allowed to log in to the admin.');
             return;
         }
+        setLoading(true);
         try {
             const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
             // The Firestore rules only trust verified emails, so ask for verification first
